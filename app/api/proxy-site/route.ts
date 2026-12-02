@@ -107,8 +107,9 @@ export async function GET(req: NextRequest) {
         'Content-Security-Policy': "frame-ancestors 'self' *",
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Proxy error:', err);
-    return new NextResponse(`Proxy error: ${err.message}`, { status: 502 });
+    const message = err instanceof Error ? err.message : 'Unknown proxy error';
+    return new NextResponse(`Proxy error: ${message}`, { status: 502 });
   }
 }

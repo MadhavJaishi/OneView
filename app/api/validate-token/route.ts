@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     // Client watermark identifier components (IP hash, timestamp, session ID)
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
-    const watermarkText = (gallery as any).watermark_text || 'CONFIDENTIAL';
+    const watermarkText = gallery.watermark_text || 'CONFIDENTIAL';
     const watermarkData = {
       sessionId: sessionId.slice(-8).toUpperCase(),
       clientHash: Buffer.from(clientIp).toString('base64').slice(0, 6).toUpperCase(),
@@ -116,8 +116,8 @@ export async function POST(req: NextRequest) {
     }
 
     return response;
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Validation error:', err);
-    return NextResponse.json({ success: false, error: err.message || 'Validation error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : "Unknown error") || 'Validation error' }, { status: 500 });
   }
 }

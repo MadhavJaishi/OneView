@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { GalleryEntryItem } from '@/lib/triple-state';
+import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
+import type { CompleteGallery } from '@/lib/db';
 import { useToast } from '@/components/ToastProvider';
 import { AuthModal } from '@/components/AuthModal';
 import { QrModal } from '@/components/QrModal';
@@ -39,7 +40,7 @@ export default function Dashboard() {
   const [isDragging, setIsDragging] = useState(false);
 
   // Auth & History states
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [historyList, setHistoryList] = useState<GalleryEntryItem[]>([]);
@@ -54,15 +55,14 @@ export default function Dashboard() {
 
   // Apply theme to document and persist across visits
   useEffect(() => {
-    // Check if initial loader has already run during this session
     const savedTheme = localStorage.getItem('oneview_theme') as AppTheme;
     const initialTheme = savedTheme || 'blue';
-    setTheme(initialTheme);
     document.documentElement.setAttribute('data-theme', initialTheme);
     const timer = setTimeout(() => {
+      setTheme(initialTheme);
       setIsReady(true);
       sessionStorage.setItem('oneview_initialized', 'true');
-    }, 2000);
+    }, 1800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -72,30 +72,20 @@ export default function Dashboard() {
     localStorage.setItem('oneview_theme', newTheme);
   };
 
-  // Initial Auth check
-  const checkAuth = async () => {
-    try {
-      const res = await fetch('/api/auth');
-      const data = await res.json();
-      if (data.authenticated) {
-        setUser(data.user);
-      } else {
-        setUser(null);
-      }
-    } catch {
-      setUser(null);
-    }
-  };
-
   useEffect(() => {
-    checkAuth();
+    fetch('/api/auth')
+      .then(res => res.json())
+      .then(data => {
+        setUser(data.authenticated ? data.user : null);
+      })
+      .catch(() => setUser(null));
     // Auto preload history list if authenticated
     fetch('/api/gallery')
       .then(res => res.json())
       .then(data => {
         if (data.success && data.galleries) {
           setHistoryList(
-            data.galleries.map((g: any) => ({
+            data.galleries.map((g: CompleteGallery) => ({
               id: g.id,
               title: g.title,
               type: g.type,
@@ -159,7 +149,7 @@ export default function Dashboard() {
       }
 
       if (data.success && data.galleries) {
-        const mapped: GalleryEntryItem[] = data.galleries.map((g: any) => ({
+        const mapped: GalleryEntryItem[] = data.galleries.map((g: CompleteGallery) => ({
           id: g.id,
           title: g.title,
           type: g.type,
@@ -319,8 +309,8 @@ export default function Dashboard() {
       fetchHistory();
       setStagedFiles([]);
       setProxyUrl('');
-    } catch (err: any) {
-      toast.error(err.message || 'Failed to seal vault', 'Error');
+    } catch (err: unknown) {
+      toast.error((err instanceof Error ? err.message : "Unknown error") || 'Failed to seal vault', 'Error');
     } finally {
       setIsSubmitting(false);
     }
@@ -350,8 +340,8 @@ export default function Dashboard() {
             fetchHistory();
             toast.info('Access token revoked. Link is now disabled.', 'Link Revoked');
           }
-        } catch (err: any) {
-          toast.error(err.message || 'Network error during revocation', 'Error');
+        } catch (err: unknown) {
+          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during revocation', 'Error');
         }
       },
     });
@@ -381,8 +371,8 @@ export default function Dashboard() {
             fetchHistory();
             toast.info('Vault and all history permanently erased.', 'Deleted');
           }
-        } catch (err: any) {
-          toast.error(err.message || 'Network error during deletion', 'Revocation Failed');
+        } catch (err: unknown) {
+          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during deletion', 'Revocation Failed');
         }
       },
     });
@@ -420,8 +410,8 @@ export default function Dashboard() {
             fetchHistory();
             toast.success('Link successfully reactivated for 24 hours.', 'Vault Restored');
           }
-        } catch (err: any) {
-          toast.error(err.message || 'Network error during restoration', 'Error');
+        } catch (err: unknown) {
+          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during restoration', 'Error');
         }
       },
     });

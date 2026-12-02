@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
     });
 
     return res;
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Auth failure' }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Auth failure';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

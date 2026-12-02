@@ -59,7 +59,7 @@ export async function bakeServerWatermark(
 
     const watermarkSvgBuffer = createWatermarkSvg(width, height, watermarkText);
 
-    let pipeline = image.composite([
+    const pipeline = image.composite([
       {
         input: watermarkSvgBuffer,
         top: 0,

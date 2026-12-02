@@ -42,9 +42,9 @@ export async function GET(req: NextRequest) {
     // List all owner galleries from database
     const galleries = await db.getGalleriesByCreator(cookieHash);
     return NextResponse.json({ success: true, galleries, isAuthenticated });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Gallery GET error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : "Unknown error") }, { status: 500 });
   }
 }
 
@@ -76,9 +76,9 @@ export async function PATCH(req: NextRequest) {
       message: `Vault link successfully reactivated for ${hours} hours.`,
       shareLink: updatedLink,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Gallery PATCH restore error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : "Unknown error") }, { status: 500 });
   }
 }
 export async function DELETE(req: NextRequest) {
@@ -111,8 +111,8 @@ export async function DELETE(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, message: 'Vault permanently purged from database' });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Gallery DELETE error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : "Unknown error") }, { status: 500 });
   }
 }

@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { FolderLock, LogOut, X, QrCode, RotateCcw, Ban, Trash2 } from 'lucide-react';
-import { GalleryEntryItem } from '@/lib/triple-state';
+import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
 
 interface HistoryVaultModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user: any;
+  user: AuthUser | null;
   onLogout: () => void;
   loading: boolean;
   historyList: GalleryEntryItem[];
@@ -21,7 +21,6 @@ interface HistoryVaultModalProps {
 export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
   isOpen,
   onClose,
-  user,
   onLogout,
   loading,
   historyList,

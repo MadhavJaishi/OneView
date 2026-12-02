@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Zap } from 'lucide-react';
+import { AuthUser } from '@/lib/triple-state';
 
 interface SecurityPolicySectionProps {
   title: string;
@@ -15,7 +16,7 @@ interface SecurityPolicySectionProps {
   watermarkText: string;
   setWatermarkText: (t: string) => void;
   isSubmitting: boolean;
-  user: any;
+  user: AuthUser | null;
   onRequireAuth: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }

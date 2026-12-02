@@ -83,6 +83,11 @@ SUPABASE_SERVICE_ROLE_KEY=YOUR_SECRET_KEY
 BLOB_READ_WRITE_TOKEN=YOUR_VERCEL_BLOB_TOKEN
 ```
 
+> **Note on `BLOB_READ_WRITE_TOKEN` (Optional):**  
+> `BLOB_READ_WRITE_TOKEN` is the API token for **Vercel Blob** (`@vercel/blob`), used in `lib/storage.ts` to host uploaded images in cloud object storage.
+> - **Not required for local development**: If omitted or left as a placeholder, OneView automatically falls back to storing images as Base64 `data:` URIs directly inside the `gallery_images` PostgreSQL/Supabase table.
+> - **Recommended for production**: Using Vercel Blob keeps database rows lightweight and improves query performance for larger or frequent uploads.
+
 ### 3. Ignite
 ```bash
 npm run dev

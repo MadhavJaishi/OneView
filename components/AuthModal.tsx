@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { ShieldCheck, X, ArrowRight, Lock, UserCheck, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
+import { AuthUser } from '@/lib/triple-state';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (user: any) => void;
+  onSuccess: (user: AuthUser) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
@@ -45,8 +46,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       );
       onSuccess(data.user);
       onClose();
-    } catch (err: any) {
-      toast.error(err.message || 'Authentication error', 'Access Denied');
+    } catch (err: unknown) {
+      toast.error((err instanceof Error ? err.message : "Unknown error") || 'Authentication error', 'Access Denied');
     } finally {
       setLoading(false);
     }

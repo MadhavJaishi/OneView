@@ -1,11 +1,30 @@
 'use client';
 
 import React, { useEffect, useState, useRef, Suspense } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AntiLeakShield } from '@/components/AntiLeakShield';
 import { HorizontalKineticViewport } from '@/components/HorizontalKineticViewport';
 import { StealthProxyViewer } from '@/components/StealthProxyViewer';
 import { ShieldCheck, ShieldAlert, Clock, Lock, ArrowLeft } from 'lucide-react';
+
+interface ViewerGalleryData {
+  id: string;
+  title: string;
+  type: 'media' | 'proxy';
+  watermarkText?: string;
+  images: Array<{ id: string; url: string; filename: string; size_bytes: number; mime_type: string }>;
+  isProxy: boolean;
+  targetUrl?: string | null;
+  proxyPath?: string | null;
+}
+
+interface WatermarkData {
+  sessionId: string;
+  clientHash: string;
+  timeTag: string;
+  watermarkText: string;
+}
 
 function SeedViewerContent() {
   const params = useParams();
@@ -13,8 +32,8 @@ function SeedViewerContent() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [galleryData, setGalleryData] = useState<any>(null);
-  const [watermark, setWatermark] = useState<any>(null);
+  const [galleryData, setGalleryData] = useState<ViewerGalleryData | null>(null);
+  const [watermark, setWatermark] = useState<WatermarkData | null>(null);
   const hasCalled = useRef(false);
 
   useEffect(() => {
@@ -38,8 +57,8 @@ function SeedViewerContent() {
 
         setGalleryData(data.gallery);
         setWatermark(data.watermarkData);
-      } catch (err: any) {
-        setError(err.message || 'Verification failed');
+      } catch (err: unknown) {
+        setError((err instanceof Error ? err.message : "Unknown error") || 'Verification failed');
       } finally {
         setLoading(false);
       }
@@ -104,13 +123,13 @@ function SeedViewerContent() {
         <p style={{ color: 'var(--text-muted)', maxWidth: '480px', lineHeight: 1.6, marginBottom: '2rem' }}>
           {error || 'The requested cryptographic seed is invalid or has expired.'}
         </p>
-        <a
+        <Link
           href="/"
           className="btn-primary"
           style={{ textDecoration: 'none', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)' }}
         >
           <ArrowLeft size={16} /> Return to Dashboard
-        </a>
+        </Link>
       </div>
     );
   }
@@ -172,8 +191,8 @@ function SeedViewerContent() {
 
         {galleryData.isProxy && (galleryData.targetUrl || galleryData.proxyPath) ? (
           <StealthProxyViewer
-            targetUrl={galleryData.targetUrl}
-            proxyPath={galleryData.proxyPath}
+            targetUrl={galleryData.targetUrl ?? undefined}
+            proxyPath={galleryData.proxyPath ?? undefined}
             title={galleryData.title}
           />
         ) : (

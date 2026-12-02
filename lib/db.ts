@@ -60,7 +60,7 @@ class LocalStore {
       title: data.title || 'Untitled Vault',
       type: data.type,
       proxy_target_url: data.proxy_target_url || null,
-      watermark_text: (data as any).watermark_text || 'RESTRICTED VIEW',
+      watermark_text: data.watermark_text || 'RESTRICTED VIEW',
       is_deleted: false,
     };
     this.galleries.set(id, gallery);
@@ -167,7 +167,7 @@ class LocalStore {
   revokeGallery(id: string): boolean {
     const g = this.galleries.get(id);
     if (!g) return false;
-    for (const [key, link] of this.shareLinks.entries()) {
+    for (const link of this.shareLinks.values()) {
       if (link.gallery_id === id) {
         link.revoked = true;
       }
@@ -177,10 +177,10 @@ class LocalStore {
 
   restoreGallery(id: string, extensionHours: number = 24): ShareLink | null {
     const g = this.galleries.get(id);
-    if (!g) return false as any;
+    if (!g) return null;
     const newExpiresAt = new Date(Date.now() + extensionHours * 60 * 60 * 1000).toISOString();
     let updatedLink: ShareLink | null = null;
-    for (const [key, link] of this.shareLinks.entries()) {
+    for (const link of this.shareLinks.values()) {
       if (link.gallery_id === id) {
         link.revoked = false;
         link.expires_at = newExpiresAt;
@@ -378,7 +378,7 @@ export const db = {
       if (error) {
         console.warn('Supabase join query error, falling back:', error.message);
       } else if (galleries) {
-        return galleries.map((g: any) => ({
+        return galleries.map((g: Gallery & { gallery_images?: GalleryImage[]; share_links?: ShareLink[] | ShareLink | null }) => ({
           ...g,
           images: g.gallery_images || [],
           share_link: Array.isArray(g.share_links) ? g.share_links[0] : g.share_links || undefined,

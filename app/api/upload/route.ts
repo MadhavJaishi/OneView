@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       type,
       proxy_target_url: type === 'proxy' ? proxyTargetUrl : null,
       watermark_text: watermarkText,
-    } as any);
+    });
 
     // 2. Ingest Media files if media type
     const storedImages = [];
@@ -132,8 +132,8 @@ export async function POST(req: NextRequest) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error during upload:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Upload processing failed' }, { status: 500 });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : "Unknown error") || 'Upload processing failed' }, { status: 500 });
   }
 }

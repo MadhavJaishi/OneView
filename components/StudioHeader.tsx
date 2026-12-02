@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Shield, FolderLock, Palette, Sun, Moon, Sparkles } from 'lucide-react';
+import { Shield, FolderLock, Palette, Sun, Moon, Sparkles, LucideIcon } from 'lucide-react';
+import { AuthUser } from '@/lib/triple-state';
 
 export type AppTheme = 'blue' | 'light' | 'green' | 'purple';
 
 interface StudioHeaderProps {
-  user: any;
+  user: AuthUser | null;
   currentTheme: AppTheme;
   onThemeChange: (theme: AppTheme) => void;
   onOpenHistory: () => void;
 }
 
-const THEME_OPTIONS: { id: AppTheme; label: string; icon: any; color: string }[] = [
+const THEME_OPTIONS: { id: AppTheme; label: string; icon: LucideIcon; color: string }[] = [
   { id: 'blue', label: 'Blue (Default)', icon: Moon, color: '#3b82f6' },
   { id: 'light', label: 'Light', icon: Sun, color: '#f59e0b' },
   { id: 'green', label: 'Emerald Green', icon: Sparkles, color: '#10b981' },
@@ -104,7 +105,6 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
               }}
             >
               {THEME_OPTIONS.map(opt => {
-                const Icon = opt.icon;
                 const isSelected = currentTheme === opt.id;
                 return (
                   <button

@@ -4,6 +4,13 @@
 // All persistence, ownership tracking, and records are managed strictly in the database/server.
 // Zero data is stored in the browser's localStorage or the local codebase.
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: string;
+  unlockedAt: string;
+}
+
 export interface GalleryEntryItem {
   id: string;
   title: string;
