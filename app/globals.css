@@ -404,6 +404,8 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
   padding-bottom: 2.25rem;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 2.5rem;
@@ -478,23 +480,77 @@ body::before {
 /* Two-Column Studio Layout */
 .studio-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 2rem;
+  align-items: stretch;
+}
+
+.studio-grid > * {
+  min-width: 0;
 }
 
 @media (max-width: 860px) {
   .studio-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .studio-grid > .studio-card {
+    height: auto;
   }
 }
 
 /* Studio Section Card */
 .studio-card {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 1.75rem;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 1.25rem 1rem 3.5rem 1rem;
+  }
+
+  .app-header {
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .studio-card {
+    padding: 1.25rem;
+    border-radius: var(--radius-md);
+  }
+
+  .mode-pill-tab {
+    padding: 0.55rem 0.6rem;
+    font-size: 0.8rem;
+  }
+
+  .history-vault-item {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+
+  .generated-policy-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .generated-modal-footer {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .history-modal-header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
 }
 
 /* Modern Rounded Mode Switcher */
@@ -701,8 +757,11 @@ body::before {
 .preview-carousel {
   display: flex;
   gap: 0.75rem;
+  max-width: 100%;
   overflow-x: auto;
-  padding: 0.5rem 0 1rem 0;
+  padding: 0.5rem 0 0.75rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-subtle) transparent;
 }
 
 .preview-thumbnail-card {

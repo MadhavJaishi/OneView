@@ -26,11 +26,17 @@ export const HorizontalKineticViewport: React.FC<HorizontalKineticViewportProps>
   const [selectedImage, setSelectedImage] = useState<KineticImage | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  const scroll = (direction: 'left' | 'right') => {
-    if (dockRef.current) {
-      const scrollAmount = direction === 'left' ? -380 : 380;
-      dockRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
-    }
+  const navigate = (direction: 'prev' | 'next') => {
+    const nextIndex =
+      direction === 'prev'
+        ? Math.max(0, activeImageIndex - 1)
+        : Math.min(images.length - 1, activeImageIndex + 1);
+
+    if (nextIndex === activeImageIndex) return;
+    setActiveImageIndex(nextIndex);
+
+    const targetEl = dockRef.current?.children[nextIndex] as HTMLElement | undefined;
+    targetEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   };
 
   if (!images || images.length === 0) {
@@ -107,20 +113,34 @@ export const HorizontalKineticViewport: React.FC<HorizontalKineticViewportProps>
         <div style={{ marginTop: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              Vault Assets ({images.length})
+              Vault Assets ({activeImageIndex + 1} / {images.length})
             </span>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button
-                onClick={() => scroll('left')}
+                type="button"
+                onClick={() => navigate('prev')}
+                disabled={activeImageIndex === 0}
                 className="vault-trigger-btn"
-                style={{ padding: '0.35rem 0.6rem' }}
+                style={{
+                  padding: '0.35rem 0.6rem',
+                  opacity: activeImageIndex === 0 ? 0.45 : 1,
+                  cursor: activeImageIndex === 0 ? 'not-allowed' : 'pointer',
+                }}
+                title="Previous asset"
               >
                 <ChevronLeft size={16} />
               </button>
               <button
-                onClick={() => scroll('right')}
+                type="button"
+                onClick={() => navigate('next')}
+                disabled={activeImageIndex === images.length - 1}
                 className="vault-trigger-btn"
-                style={{ padding: '0.35rem 0.6rem' }}
+                style={{
+                  padding: '0.35rem 0.6rem',
+                  opacity: activeImageIndex === images.length - 1 ? 0.45 : 1,
+                  cursor: activeImageIndex === images.length - 1 ? 'not-allowed' : 'pointer',
+                }}
+                title="Next asset"
               >
                 <ChevronRight size={16} />
               </button>

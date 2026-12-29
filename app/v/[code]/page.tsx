@@ -151,6 +151,8 @@ function ViewerContent() {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
             padding: '1rem 1.5rem',
             background: 'rgba(15, 23, 42, 0.95)',
             backdropFilter: 'blur(20px)',

@@ -292,6 +292,7 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
 
               {/* Policy Pills Grid */}
               <div
+                className="generated-policy-grid"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(2, 1fr)',
@@ -420,6 +421,7 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
 
         {/* Modal Footer */}
         <div
+          className="generated-modal-footer"
           style={{
             padding: '1rem 1.5rem',
             borderTop: '1px solid var(--border-subtle)',

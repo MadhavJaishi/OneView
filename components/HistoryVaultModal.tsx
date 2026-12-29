@@ -67,6 +67,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
       >
         {/* Modal Header */}
         <div
+          className="history-modal-header"
           style={{
             padding: '1.25rem 1.5rem',
             borderBottom: '1px solid var(--border-subtle)',
@@ -199,7 +200,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       {/* QR Code Icon: Only visible if active and NOT inactive/consumed */}
                       {!isInactive && (
                         <button

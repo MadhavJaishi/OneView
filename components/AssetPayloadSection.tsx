@@ -61,9 +61,18 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
       </div>
 
       {activeTab === 'media' && (
-        <div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <div
             className={`upload-canvas ${isDragging ? 'active-drag' : ''}`}
+            style={{
+              height: '210px',
+              maxHeight: '210px',
+              flex: 'none',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
             onDrop={onDrop}
             onDragOver={e => {
               e.preventDefault();

@@ -15,6 +15,7 @@ import { GeneratedLinkModal, GeneratedLinkModalData } from '@/components/Generat
 import { SecurityBadgesFooter } from '@/components/SecurityBadgesFooter';
 import { HistoryVaultModal } from '@/components/HistoryVaultModal';
 import { GearsLoader } from '@/components/GearsLoader';
+import { VaultProgressOverlay } from '@/components/VaultProgressOverlay';
 
 export default function Dashboard() {
   const { toast, confirmModal } = useToast();
@@ -554,7 +555,6 @@ export default function Dashboard() {
         currentTheme={theme}
         onThemeChange={handleThemeChange}
         onOpenHistory={handleOpenHistory}
-        disabled={isSubmitting}
       />
 
       {/* Main Studio Two-Column Grid */}
@@ -570,7 +570,6 @@ export default function Dashboard() {
           isDragging={isDragging}
           setIsDragging={setIsDragging}
           onDrop={handleDrop}
-          disabled={isSubmitting}
         />
 
         {/* Right Column: Security Policy & Lifespan Options */}
@@ -600,6 +599,13 @@ export default function Dashboard() {
 
       {/* Security Feature Badges */}
       <SecurityBadgesFooter />
+
+      {/* Vault Sealing Progress Overlay */}
+      <VaultProgressOverlay
+        isOpen={isSubmitting}
+        type={activeTab}
+        assetCount={stagedFiles.length}
+      />
 
       {/* Vault Sealed & Generated Link Modal */}
       <GeneratedLinkModal

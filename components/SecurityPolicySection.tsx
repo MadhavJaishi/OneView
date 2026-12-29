@@ -39,7 +39,10 @@ export const SecurityPolicySection: React.FC<SecurityPolicySectionProps> = ({
 }) => {
   return (
     <section className="studio-card">
-      <form onSubmit={onSubmit}>
+      <form
+        onSubmit={onSubmit}
+        style={{ display: 'flex', flexDirection: 'column', flex: 1 }}
+      >
         <div className="form-group">
           <label className="form-label">Share Title / Reference</label>
           <input
@@ -141,7 +144,12 @@ export const SecurityPolicySection: React.FC<SecurityPolicySectionProps> = ({
           </div>
         )}
 
-        <button type="submit" className="action-submit-button" disabled={isSubmitting}>
+        <button
+          type="submit"
+          className="action-submit-button"
+          disabled={isSubmitting}
+          style={{ marginTop: 'auto' }}
+        >
           <Zap size={16} />
           {isSubmitting ? 'Sealing Vault in Database...' : 'Generate Protected Link'}
         </button>
