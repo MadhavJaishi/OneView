@@ -85,12 +85,13 @@ export async function PATCH(req: NextRequest) {
 }
 export async function DELETE(req: NextRequest) {
   try {
+    const userId = getAuthenticatedUserId(req.cookies.get('oneview_auth')?.value);
     const creatorCookie = req.cookies.get('oneview_creator')?.value;
-    if (!creatorCookie) {
+    if (!userId && !creatorCookie) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Missing owner authorization' }, { status: 401 });
     }
 
-    const cookieHash = hashCookie(creatorCookie);
+    const cookieHash = hashCookie(userId ? `user:${userId}` : creatorCookie!);
     const body = await req.json();
     const { galleryId, action } = body;
 
@@ -112,7 +113,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Gallery not found or unauthorized' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, message: 'Vault permanently purged from database' });
+    return NextResponse.json({ success: true, message: 'Item permanently deleted from database' });
   } catch (err: unknown) {
     console.error('Gallery DELETE error:', err);
     return NextResponse.json({ success: false, error: (err instanceof Error ? err.message : "Unknown error") }, { status: 500 });

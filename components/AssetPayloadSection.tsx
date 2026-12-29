@@ -18,6 +18,7 @@ interface AssetPayloadSectionProps {
   isDragging: boolean;
   setIsDragging: (dragging: boolean) => void;
   onDrop: (e: React.DragEvent) => void;
+  disabled?: boolean;
 }
 
 export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
@@ -30,14 +31,20 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
   isDragging,
   setIsDragging,
   onDrop,
+  disabled = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <section className="studio-card">
+    <section
+      className="studio-card"
+      style={disabled ? { opacity: 0.65, pointerEvents: 'none' } : undefined}
+      aria-busy={disabled}
+    >
       <div className="mode-pill-bar">
         <button
           type="button"
+          disabled={disabled}
           className={`mode-pill-tab ${activeTab === 'media' ? 'active' : ''}`}
           onClick={() => setActiveTab('media')}
         >
@@ -45,6 +52,7 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
         </button>
         <button
           type="button"
+          disabled={disabled}
           className={`mode-pill-tab ${activeTab === 'proxy' ? 'active' : ''}`}
           onClick={() => setActiveTab('proxy')}
         >

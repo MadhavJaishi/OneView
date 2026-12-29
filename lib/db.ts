@@ -455,14 +455,16 @@ export const db = {
     const supabase = await getSupabaseClient();
     if (supabase) {
       // Hard delete from supabase: cascades to gallery_images and share_links
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('galleries')
         .delete()
         .eq('id', id)
-        .eq('creator_cookie_hash', cookieHash);
-      if (!error) {
-        return true;
+        .eq('creator_cookie_hash', cookieHash)
+        .select('id');
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
       }
+      return Boolean(data && data.length > 0);
     }
     const gallery = localStore.getGallery(id);
     if (gallery && gallery.creator_cookie_hash === cookieHash) {

@@ -37,11 +37,10 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
 
   return (
     <div
+      className="modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 9, 16, 0.8)',
-        backdropFilter: 'blur(12px)',
         zIndex: 999998,
         display: 'flex',
         alignItems: 'center',
@@ -55,6 +54,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '780px',
+          height: '540px',
           maxHeight: '85vh',
           display: 'flex',
           flexDirection: 'column',
@@ -130,7 +130,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1 }}>
+        <div className="history-vault-body">
           {loading && historyList.length === 0 ? (
             /* Modern Multi-row Skeleton Loader */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -280,7 +280,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
                         type="button"
                         onClick={() => onDelete(item.id)}
                         className="vault-delete-btn"
-                        title="Permanently erase vault and wipe all history"
+                        title="Permanently delete this item"
                       >
                         <Trash2 size={15} />
                       </button>

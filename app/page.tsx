@@ -126,7 +126,7 @@ export default function Dashboard() {
         }
       }
 
-      if (newFiles.length > 0) {
+      if (newFiles.length > 0 && !isSubmitting) {
         setStagedFiles(prev => [...prev, ...newFiles]);
         toast.info(`Pasted ${newFiles.length} image(s) from clipboard.`, 'Asset Captured');
       }
@@ -134,7 +134,7 @@ export default function Dashboard() {
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [activeTab, toast]);
+  }, [activeTab, isSubmitting, toast]);
 
   const loadGuestHistoryFromStorage = (): GalleryEntryItem[] => {
     try {
@@ -216,6 +216,7 @@ export default function Dashboard() {
   };
 
   const handleOpenHistory = () => {
+    if (isSubmitting) return;
     setShowHistoryModal(true);
     fetchHistory();
   };
@@ -249,7 +250,7 @@ export default function Dashboard() {
     e.stopPropagation();
     setIsDragging(false);
 
-    if (activeTab !== 'media') return;
+    if (activeTab !== 'media' || isSubmitting) return;
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const droppedFiles = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
@@ -322,10 +323,19 @@ export default function Dashboard() {
         });
       }
 
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        body: formData,
-      });
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      let res: Response;
+      try {
+        res = await fetch('/api/upload', {
+          method: 'POST',
+          body: formData,
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
 
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -372,12 +382,16 @@ export default function Dashboard() {
       setStagedFiles([]);
       setProxyUrl('');
     } catch (err: unknown) {
-      const classified = classifyApiError(
-        null,
-        err instanceof Error ? err.message : undefined,
-        'Failed to seal vault'
-      );
-      toast.error(classified.message, classified.title);
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        toast.error('Request timed out after 10 seconds. Please try again.', 'Timeout Error');
+      } else {
+        const classified = classifyApiError(
+          null,
+          err instanceof Error ? err.message : undefined,
+          'Failed to seal vault'
+        );
+        toast.error(classified.message, classified.title);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -420,14 +434,23 @@ export default function Dashboard() {
     });
   };
 
-  // Permanent Delete
+  // Permanent Delete (with optimistic UI removal & rollback on API failure)
   const handleDelete = (galleryId: string) => {
     confirmModal({
-      title: 'Permanently Erase Vault',
-      message: 'This will completely erase all files, tokens, and history of this vault from the database forever. This action is irreversible.',
-      confirmText: 'Permanently Erase',
-      cancelText: 'Keep Vault',
+      title: 'Delete Link Item',
+      message: 'This will permanently delete this item, its files, and its access token from the database. This action is irreversible.',
+      confirmText: 'Delete Item',
+      cancelText: 'Keep Item',
       onConfirm: async () => {
+        const previousHistory = historyList;
+        const previousCreated = createdLinks;
+
+        // Optimistically remove from UI immediately
+        setHistoryList(prev => prev.filter(item => item.id !== galleryId));
+        if (createdLinks && createdLinks.galleryId === galleryId) {
+          setCreatedLinks(null);
+        }
+
         try {
           const res = await fetch('/api/gallery', {
             method: 'DELETE',
@@ -436,16 +459,33 @@ export default function Dashboard() {
           });
           const data = await res.json();
           if (!res.ok) {
+            // Rollback optimistic removal on failure
+            setHistoryList(previousHistory);
+            setCreatedLinks(previousCreated);
             const classified = classifyApiError(res, data.error, 'Failed to delete in database');
             toast.error(classified.message, classified.title);
           } else {
-            if (createdLinks && createdLinks.galleryId === galleryId) {
-              setCreatedLinks(null);
+            // Also remove from guest localStorage if present
+            if (!user) {
+              try {
+                const raw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
+                if (raw) {
+                  const parsed = JSON.parse(raw) as GeneratedLinkModalData[];
+                  localStorage.setItem(
+                    GUEST_HISTORY_STORAGE_KEY,
+                    JSON.stringify(parsed.filter(item => item.galleryId !== galleryId))
+                  );
+                }
+              } catch {
+                // Ignore storage errors
+              }
             }
             fetchHistory();
-            toast.info('Vault and all history permanently erased.', 'Deleted');
+            toast.info('Item and its access link permanently deleted.', 'Deleted');
           }
         } catch (err: unknown) {
+          setHistoryList(previousHistory);
+          setCreatedLinks(previousCreated);
           const classified = classifyApiError(
             null,
             err instanceof Error ? err.message : undefined,
@@ -514,6 +554,7 @@ export default function Dashboard() {
         currentTheme={theme}
         onThemeChange={handleThemeChange}
         onOpenHistory={handleOpenHistory}
+        disabled={isSubmitting}
       />
 
       {/* Main Studio Two-Column Grid */}
@@ -529,6 +570,7 @@ export default function Dashboard() {
           isDragging={isDragging}
           setIsDragging={setIsDragging}
           onDrop={handleDrop}
+          disabled={isSubmitting}
         />
 
         {/* Right Column: Security Policy & Lifespan Options */}

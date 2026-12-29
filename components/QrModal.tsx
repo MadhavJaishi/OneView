@@ -56,11 +56,10 @@ export const QrModal: React.FC<QrModalProps> = ({ isOpen, onClose, url, title })
 
   return (
     <div
+      className="modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 9, 16, 0.82)',
-        backdropFilter: 'blur(12px)',
         zIndex: 999999,
         display: 'flex',
         alignItems: 'center',

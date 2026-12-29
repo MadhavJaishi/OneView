@@ -99,11 +99,10 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
 
   return (
     <div
+      className="modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 9, 16, 0.8)',
-        backdropFilter: 'blur(12px)',
         zIndex: 999999,
         display: 'flex',
         alignItems: 'center',
@@ -450,10 +449,12 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
               className="vault-trigger-btn"
               style={{
                 padding: '0.55rem 1rem',
+                margin: 0,
                 textDecoration: 'none',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '0.45rem',
+                lineHeight: 1.2,
               }}
               title="Preview as recipient (unlimited opens for you only, without consuming the link)"
             >
@@ -462,7 +463,12 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
             <button
               type="button"
               className="action-submit-button"
-              style={{ width: 'auto', padding: '0.55rem 1.5rem' }}
+              style={{
+                width: 'auto',
+                padding: '0.55rem 1.5rem',
+                marginTop: 0,
+                lineHeight: 1.2,
+              }}
               onClick={onClose}
             >
               Done

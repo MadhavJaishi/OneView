@@ -103,55 +103,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         }}
       >
         {toasts.map(t => {
-          const colors = {
-            success: {
-              border: 'rgba(0, 240, 255, 0.4)',
-              bg: 'rgba(11, 24, 38, 0.94)',
-              icon: <CheckCircle2 size={18} style={{ color: '#00f0ff' }} />,
-            },
-            error: {
-              border: 'rgba(255, 51, 68, 0.4)',
-              bg: 'rgba(38, 12, 16, 0.94)',
-              icon: <XCircle size={18} style={{ color: '#ff3344' }} />,
-            },
-            warning: {
-              border: 'rgba(255, 184, 0, 0.4)',
-              bg: 'rgba(38, 30, 10, 0.94)',
-              icon: <AlertTriangle size={18} style={{ color: '#ffb800' }} />,
-            },
-            info: {
-              border: 'rgba(121, 40, 202, 0.4)',
-              bg: 'rgba(24, 14, 38, 0.94)',
-              icon: <Info size={18} style={{ color: '#c084fc' }} />,
-            },
+          const icon = {
+            success: <CheckCircle2 size={18} style={{ color: 'var(--accent-emerald)' }} />,
+            error: <XCircle size={18} style={{ color: 'var(--accent-danger)' }} />,
+            warning: <AlertTriangle size={18} style={{ color: 'var(--accent-amber)' }} />,
+            info: <Info size={18} style={{ color: 'var(--accent-primary)' }} />,
           }[t.type];
 
           return (
             <div
               key={t.id}
-              style={{
-                pointerEvents: 'auto',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '0.75rem',
-                padding: '0.9rem 1.1rem',
-                background: colors.bg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: '12px',
-                backdropFilter: 'blur(16px)',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
-                color: '#f0f4fc',
-                animation: 'slideInToast 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-              }}
+              className={`toast-card toast-${t.type}`}
             >
-              <div style={{ marginTop: '2px', flexShrink: 0 }}>{colors.icon}</div>
+              <div style={{ marginTop: '2px', flexShrink: 0 }}>{icon}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 {t.title && (
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.2rem', color: 'var(--text-bright)' }}>
                     {t.title}
                   </div>
                 )}
-                <div style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-body)', lineHeight: 1.45 }}>
                   {t.message}
                 </div>
               </div>
@@ -160,7 +131,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#8b9bb4',
+                  color: 'var(--text-muted)',
                   cursor: 'pointer',
                   padding: '2px',
                   display: 'flex',
@@ -177,11 +148,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {/* Confirmation Modal */}
       {modalState?.isOpen && (
         <div
+          className="modal-backdrop"
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(5, 7, 12, 0.8)',
-            backdropFilter: 'blur(12px)',
             zIndex: 9999998,
             display: 'flex',
             alignItems: 'center',
@@ -192,55 +162,36 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         >
           <div
             onClick={e => e.stopPropagation()}
-            style={{
-              background: 'rgba(18, 21, 31, 0.95)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              borderRadius: '16px',
-              maxWidth: '460px',
-              width: '100%',
-              padding: '1.75rem',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
-            }}
+            className="confirm-modal-card"
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.75rem' }}>
-              <AlertTriangle size={22} style={{ color: '#ff3344' }} />
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f0f4fc' }}>
+              <AlertTriangle size={22} style={{ color: 'var(--accent-danger)' }} />
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-bright)' }}>
                 {modalState.title}
               </h3>
             </div>
-            <p style={{ color: '#8b9bb4', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
+            <p style={{ color: 'var(--text-body)', fontSize: '0.9rem', lineHeight: 1.5, marginBottom: '1.5rem' }}>
               {modalState.message}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
+                type="button"
+                className="vault-trigger-btn"
                 onClick={() => {
                   modalState.onCancel?.();
                   setModalState(null);
                 }}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#f0f4fc',
-                  padding: '0.55rem 1.1rem',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  fontWeight: 500,
-                }}
+                style={{ padding: '0.55rem 1.1rem', fontSize: '0.85rem' }}
               >
                 {modalState.cancelText}
               </button>
               <button
+                type="button"
                 onClick={() => {
                   modalState.onConfirm();
                   setModalState(null);
                 }}
-                className="btn-danger"
-                style={{
-                  padding: '0.55rem 1.1rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                }}
+                className="confirm-danger-btn"
               >
                 {modalState.confirmText}
               </button>

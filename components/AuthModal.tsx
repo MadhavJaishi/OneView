@@ -120,11 +120,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
   return (
     <div
+      className="modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(5, 9, 16, 0.78)',
-        backdropFilter: 'blur(12px)',
         zIndex: 999999,
         display: 'flex',
         alignItems: 'center',

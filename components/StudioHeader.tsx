@@ -11,6 +11,7 @@ interface StudioHeaderProps {
   currentTheme: AppTheme;
   onThemeChange: (theme: AppTheme) => void;
   onOpenHistory: () => void;
+  disabled?: boolean;
 }
 
 const THEME_OPTIONS: { id: AppTheme; label: string; icon: LucideIcon; color: string }[] = [
@@ -25,6 +26,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
   currentTheme,
   onThemeChange,
   onOpenHistory,
+  disabled = false,
 }) => {
   const [showThemeMenu, setShowThemeMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -152,6 +154,8 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           type="button"
           className={`vault-trigger-btn ${user ? 'unlocked' : ''}`}
           onClick={onOpenHistory}
+          disabled={disabled}
+          style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
         >
           <FolderLock size={15} />
           {user ? `History Vault (${user.email.split('@')[0]})` : 'History Vault'}
