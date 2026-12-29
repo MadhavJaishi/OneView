@@ -399,6 +399,35 @@ body::before {
   z-index: 1;
 }
 
+/* Theme Selector Dropdown */
+.theme-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  left: auto;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  padding: 0.4rem;
+  min-width: 170px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+[data-theme="light"] .theme-dropdown-menu {
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
+
+@media (max-width: 640px) {
+  .theme-dropdown-menu {
+    left: 0;
+    right: auto;
+  }
+}
 /* Modern App Header Navbar */
 .app-header {
   display: flex;
@@ -521,7 +550,8 @@ body::before {
     padding: 1.25rem 1rem 3.5rem 1rem;
   }
 
-  .app-header {
+  /* Modern App Header Navbar */
+.app-header {
     padding-bottom: 1.5rem;
     margin-bottom: 1.75rem;
   }

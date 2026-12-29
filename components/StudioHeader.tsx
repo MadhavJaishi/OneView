@@ -89,23 +89,7 @@ export const StudioHeader: React.FC<StudioHeaderProps> = ({
           </button>
 
           {showThemeMenu && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                right: 0,
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 'var(--radius-sm)',
-                boxShadow: '0 12px 30px rgba(0,0,0,0.4)',
-                padding: '0.4rem',
-                minWidth: '160px',
-                zIndex: 1000,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.2rem',
-              }}
-            >
+            <div className="theme-dropdown-menu">
               {THEME_OPTIONS.map(opt => {
                 const isSelected = currentTheme === opt.id;
                 return (
