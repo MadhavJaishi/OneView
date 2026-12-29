@@ -125,8 +125,7 @@ function SeedViewerContent() {
         </p>
         <Link
           href="/"
-          className="btn-primary"
-          style={{ textDecoration: 'none', background: 'var(--bg-secondary)', border: '1px solid var(--border-subtle)' }}
+          className="return-dashboard-btn"
         >
           <ArrowLeft size={16} /> Return to Dashboard
         </Link>

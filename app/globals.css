@@ -1167,5 +1167,44 @@ body::before {
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.1) !important;
 }
 
+/* Return to Dashboard Button (Expired / Denied Viewer) */
+.return-dashboard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.75rem 1.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-bright);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: all var(--transition-fast);
+}
+
+.return-dashboard-btn:hover {
+  background: var(--bg-surface-elevated);
+  border-color: var(--accent-primary);
+  color: var(--text-bright);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px var(--border-focus-glow);
+}
+
+[data-theme="light"] .return-dashboard-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="light"] .return-dashboard-btn:hover {
+  background: #f8fafc;
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
 
 
