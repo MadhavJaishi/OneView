@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db, getSupabaseClient } from '@/lib/db';
-import { hashCookie } from '@/lib/crypto';
+import { hashCookie, getAuthenticatedUserId } from '@/lib/crypto';
 import { validateEmail, validatePassword } from '@/lib/validation';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +32,34 @@ export async function POST(req: NextRequest) {
     if (action === 'logout') {
       const res = NextResponse.json({ success: true, message: 'Logged out' });
       res.cookies.delete('oneview_auth');
+      res.cookies.delete('oneview_creator');
+      return res;
+    }
+
+    if (action === 'merge-guest' || action === 'discard-guest') {
+      const authUserId = getAuthenticatedUserId(req.cookies.get('oneview_auth')?.value);
+      if (!authUserId) {
+        return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      }
+      const creatorCookie = req.cookies.get('oneview_creator')?.value;
+      const ids = Array.isArray(guestGalleryIds) ? guestGalleryIds : [];
+      let affectedCount = 0;
+
+      if (creatorCookie) {
+        const guestCookieHash = hashCookie(creatorCookie);
+        if (action === 'merge-guest') {
+          affectedCount = await db.claimGuestGalleries(
+            guestCookieHash,
+            hashCookie(`user:${authUserId}`),
+            ids
+          );
+        } else {
+          affectedCount = await db.deleteGuestGalleries(guestCookieHash, ids);
+        }
+      }
+
+      const res = NextResponse.json({ success: true, affectedCount });
+      res.cookies.delete('oneview_creator');
       return res;
     }
 

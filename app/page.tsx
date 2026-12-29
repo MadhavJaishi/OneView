@@ -136,19 +136,36 @@ export default function Dashboard() {
     return () => window.removeEventListener('paste', handlePaste);
   }, [activeTab, toast]);
 
-  // Load History Vault from database (with Stale-While-Revalidate caching)
+  const loadGuestHistoryFromStorage = (): GalleryEntryItem[] => {
+    try {
+      const raw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as GeneratedLinkModalData[];
+      return parsed.map(item => ({
+        id: item.galleryId,
+        title: item.title || 'Protected Asset Collection',
+        type: item.type || 'media',
+        short_code: item.shortCode,
+        secure_seed: '',
+        expires_at: item.expiresAt,
+        single_use: Boolean(item.singleUse),
+        images_count: item.assetCount || 0,
+        created_at: item.expiresAt,
+        revoked: Boolean(item.isRevoked),
+        view_count: 0,
+      }));
+    } catch {
+      return [];
+    }
+  };
+
+  // Load History Vault from database (or local guest storage when unauthenticated)
   const fetchHistory = async () => {
     setLoadingHistory(true);
     const start = Date.now();
     try {
-      const res = await fetch('/api/gallery?history=true');
+      const res = await fetch('/api/gallery');
       const data = await res.json();
-      if (!res.ok && data.restricted) {
-        setShowHistoryModal(false);
-        setShowAuthModal(true);
-        toast.warning('History Vault requires authentication. Please log in.', 'Restricted Area');
-        return;
-      }
 
       if (!res.ok || !data.success) {
         const classified = classifyApiError(res, data.error, 'Failed to load history vault from database');
@@ -170,20 +187,28 @@ export default function Dashboard() {
           revoked: Boolean(g.share_link?.revoked),
           view_count: g.share_link?.view_count || 0,
         }));
-        setHistoryList(mapped);
+        if (mapped.length === 0 && !user) {
+          setHistoryList(loadGuestHistoryFromStorage());
+        } else {
+          setHistoryList(mapped);
+        }
       }
     } catch (err: unknown) {
-      const classified = classifyApiError(
-        null,
-        err instanceof Error ? err.message : undefined,
-        'Failed to load history vault from database'
-      );
-      toast.error(classified.message, classified.title);
+      if (!user) {
+        setHistoryList(loadGuestHistoryFromStorage());
+      } else {
+        const classified = classifyApiError(
+          null,
+          err instanceof Error ? err.message : undefined,
+          'Failed to load history vault from database'
+        );
+        toast.error(classified.message, classified.title);
+      }
     } finally {
       // Ensure the blinking syncing state remains smoothly visible for at least 500ms
       const elapsed = Date.now() - start;
       if (elapsed < 500) {
-        setTimeout(() => setLoadingHistory(false), 2000 - elapsed);
+        setTimeout(() => setLoadingHistory(false), 500 - elapsed);
       } else {
         setLoadingHistory(false);
       }
@@ -191,10 +216,6 @@ export default function Dashboard() {
   };
 
   const handleOpenHistory = () => {
-    if (!user) {
-      setShowAuthModal(true);
-      return;
-    }
     setShowHistoryModal(true);
     fetchHistory();
   };
@@ -208,6 +229,11 @@ export default function Dashboard() {
       });
     } catch {
       // Clear local session state even if network request fails
+    }
+    try {
+      localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
     }
     setUser(null);
     setHistoryList([]);
@@ -548,10 +574,106 @@ export default function Dashboard() {
       <AuthModal
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
-        onSuccess={(authenticatedUser) => {
+        onSuccess={async (authenticatedUser, authMode) => {
           setUser(authenticatedUser);
           setShowHistoryModal(true);
-          fetchHistory();
+
+          // Fetch logged-in user's galleries from DB
+          let userGalleryIds = new Set<string>();
+          try {
+            const res = await fetch('/api/gallery');
+            const data = await res.json();
+            if (res.ok && data.success && Array.isArray(data.galleries)) {
+              const mapped: GalleryEntryItem[] = data.galleries.map((g: CompleteGallery) => ({
+                id: g.id,
+                title: g.title,
+                type: g.type,
+                short_code: g.share_link?.short_code || '',
+                secure_seed: g.share_link?.secure_seed || '',
+                expires_at: g.share_link?.expires_at || '',
+                single_use: g.share_link?.single_use || false,
+                images_count: g.images?.length || 0,
+                created_at: g.created_at,
+                revoked: Boolean(g.share_link?.revoked),
+                view_count: g.share_link?.view_count || 0,
+              }));
+              setHistoryList(mapped);
+              userGalleryIds = new Set(mapped.map(item => item.id));
+            }
+          } catch {
+            fetchHistory();
+          }
+
+          if (authMode === 'login') {
+            const localItems = loadGuestHistoryFromStorage();
+            const localOnlyItems = localItems.filter(item => !userGalleryIds.has(item.id));
+            const localIds = localOnlyItems.map(item => item.id);
+
+            if (localOnlyItems.length > 0) {
+              confirmModal({
+                title: 'Merge or Discard Local Data?',
+                message: `You have ${localOnlyItems.length} local link(s) created before signing in. Do you want to merge the local data into your account or discard it? (Discard will permanently erase the local data and active links.)`,
+                confirmText: 'Merge Local Data',
+                cancelText: 'Discard Local Data',
+                onConfirm: async () => {
+                  try {
+                    const res = await fetch('/api/auth', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'merge-guest', guestGalleryIds: localIds }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                      const classified = classifyApiError(res, data.error, 'Failed to merge local data');
+                      toast.error(classified.message, classified.title);
+                      return;
+                    }
+                    localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+                    toast.success(`Merged ${localOnlyItems.length} local link(s) into your vault.`, 'Merged');
+                    fetchHistory();
+                  } catch (err: unknown) {
+                    const classified = classifyApiError(
+                      null,
+                      err instanceof Error ? err.message : undefined,
+                      'Failed to merge local data'
+                    );
+                    toast.error(classified.message, classified.title);
+                  }
+                },
+                onCancel: async () => {
+                  try {
+                    const res = await fetch('/api/auth', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ action: 'discard-guest', guestGalleryIds: localIds }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                      const classified = classifyApiError(res, data.error, 'Failed to discard local data');
+                      toast.error(classified.message, classified.title);
+                      return;
+                    }
+                    localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+                    toast.info('Local data and its active links have been permanently erased.', 'Discarded');
+                    fetchHistory();
+                  } catch (err: unknown) {
+                    const classified = classifyApiError(
+                      null,
+                      err instanceof Error ? err.message : undefined,
+                      'Failed to discard local data'
+                    );
+                    toast.error(classified.message, classified.title);
+                  }
+                },
+              });
+            } else {
+              try {
+                localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+              } catch {
+                // Ignore storage errors
+              }
+            }
+          }
         }}
       />
 
@@ -564,6 +686,10 @@ export default function Dashboard() {
         }}
         user={user}
         onLogout={handleLogout}
+        onOpenAuth={() => {
+          setShowHistoryModal(false);
+          setShowAuthModal(true);
+        }}
         loading={loadingHistory}
         historyList={historyList}
         onOpenQr={(url, itemTitle) => {

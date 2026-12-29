@@ -16,7 +16,7 @@ import {
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (user: AuthUser) => void;
+  onSuccess: (user: AuthUser, mode: 'login' | 'signup') => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess }) => {
@@ -85,11 +85,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       }
 
       // On signup: guest vaults are migrated to DB, so clear local guest cache.
-      // On login: always erase local guest cache to avoid mixing guest & user history.
-      try {
-        localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
-      } catch {
-        // Ignore storage errors
+      // On login: keep local guest cache temporarily so parent can compare & ask Merge vs Discard.
+      if (mode === 'signup') {
+        try {
+          localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
       }
 
       const successMsg =
@@ -102,7 +104,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       toast.success(successMsg, 'Authenticated');
       setEmail('');
       setPassword('');
-      onSuccess(data.user);
+      onSuccess(data.user, mode);
       onClose();
     } catch (err: unknown) {
       const classified = classifyApiError(

@@ -2,11 +2,11 @@
 
 import React, { useEffect, useState, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { AntiLeakShield } from '@/components/AntiLeakShield';
 import { HorizontalKineticViewport } from '@/components/HorizontalKineticViewport';
 import { StealthProxyViewer } from '@/components/StealthProxyViewer';
-import { ShieldCheck, ShieldAlert, Clock, Lock, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Clock, Lock, ArrowLeft, Eye } from 'lucide-react';
 
 interface ViewerGalleryData {
   id: string;
@@ -28,7 +28,9 @@ interface WatermarkData {
 
 function ViewerContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const code = (params?.code as string) || '';
+  const isPreview = searchParams?.get('preview') === '1';
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,7 @@ function ViewerContent() {
         const res = await fetch('/api/validate-token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: code }),
+          body: JSON.stringify({ token: code, preview: isPreview }),
         });
 
         const data = await res.json();
@@ -65,7 +67,7 @@ function ViewerContent() {
     };
 
     validateToken();
-  }, [code]);
+  }, [code, isPreview]);
 
   if (loading) {
     return (
@@ -179,6 +181,24 @@ function ViewerContent() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.8rem', color: 'var(--text-body)' }}>
+            {isPreview && (
+              <span
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  fontSize: '0.72rem',
+                  background: 'rgba(16, 185, 129, 0.15)',
+                  color: '#34d399',
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: 'var(--radius-full)',
+                  fontWeight: 700,
+                }}
+              >
+                <Eye size={13} /> PREVIEW AS RECIPIENT (UNLIMITED)
+              </span>
+            )}
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <Clock size={14} style={{ color: '#60a5fa' }} /> Live Session Guard
             </span>

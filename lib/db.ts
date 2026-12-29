@@ -418,6 +418,39 @@ export const db = {
     return count;
   },
 
+  async deleteGuestGalleries(guestCookieHash: string, galleryIds: string[]): Promise<number> {
+    if (!guestCookieHash) return 0;
+
+    const supabase = await getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('galleries')
+        .delete()
+        .eq('creator_cookie_hash', guestCookieHash);
+
+      if (galleryIds.length > 0) {
+        query = query.in('id', galleryIds);
+      }
+
+      const { data, error } = await query.select('id');
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
+      }
+      return data?.length || 0;
+    }
+
+    let count = 0;
+    for (const g of Array.from(localStore.galleries.values())) {
+      const matchesId = galleryIds.length === 0 || galleryIds.includes(g.id);
+      if (g.creator_cookie_hash === guestCookieHash && matchesId) {
+        if (localStore.deleteGallery(g.id)) {
+          count++;
+        }
+      }
+    }
+    return count;
+  },
+
   async deleteGallery(id: string, cookieHash: string): Promise<boolean> {
     const supabase = await getSupabaseClient();
     if (supabase) {

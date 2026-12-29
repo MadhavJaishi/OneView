@@ -15,6 +15,7 @@ import {
   FileCheck,
   Globe,
   Sparkles,
+  Eye,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 
@@ -441,14 +442,32 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
             <div />
           )}
 
-          <button
-            type="button"
-            className="action-submit-button"
-            style={{ width: 'auto', padding: '0.55rem 1.5rem' }}
-            onClick={onClose}
-          >
-            Done
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <a
+              href={`${linkData.shortUrl}?preview=1`}
+              target="_blank"
+              rel="noreferrer"
+              className="vault-trigger-btn"
+              style={{
+                padding: '0.55rem 1rem',
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+              }}
+              title="Preview as recipient (unlimited opens for you only, without consuming the link)"
+            >
+              <Eye size={15} /> Preview as Recipient
+            </a>
+            <button
+              type="button"
+              className="action-submit-button"
+              style={{ width: 'auto', padding: '0.55rem 1.5rem' }}
+              onClick={onClose}
+            >
+              Done
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { generateSessionId } from '@/lib/crypto';
+import { generateSessionId, hashCookie, getAuthenticatedUserId } from '@/lib/crypto';
 
 export async function POST(req: NextRequest) {
   try {
-    const { token } = await req.json();
+    const { token, preview = false } = await req.json();
 
     if (!token || typeof token !== 'string') {
       return NextResponse.json({ success: false, error: 'Token is required' }, { status: 400 });
@@ -16,16 +16,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Link does not exist or has expired' }, { status: 404 });
     }
 
-    // 2. Check if revoked
-    if (shareLink.revoked) {
-      return NextResponse.json({ success: false, error: 'This access token has been revoked by the owner' }, { status: 410 });
+    // 2. Retrieve Gallery early to verify ownership for preview mode
+    const gallery = await db.getGallery(shareLink.gallery_id);
+    if (!gallery || gallery.is_deleted) {
+      return NextResponse.json({ success: false, error: 'Gallery not found or deleted' }, { status: 404 });
     }
 
-    // 3. Dynamic Clock Alignment Check
-    const now = new Date();
-    const expiresAt = new Date(shareLink.expires_at);
-    if (now > expiresAt) {
-      return NextResponse.json({ success: false, error: 'Security token expired' }, { status: 410 });
+    const userId = getAuthenticatedUserId(req.cookies.get('oneview_auth')?.value);
+    const creatorCookie = req.cookies.get('oneview_creator')?.value;
+    const requesterHash = userId || creatorCookie
+      ? hashCookie(userId ? `user:${userId}` : creatorCookie!)
+      : null;
+    const isCreatorPreview = Boolean(preview);
+
+    if (isCreatorPreview) {
+      if (!requesterHash || requesterHash !== gallery.creator_cookie_hash) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Preview Access Denied: Only the creator of this link can open the recipient preview.',
+          },
+          { status: 403 }
+        );
+      }
+    } else {
+      // 3. Check if revoked (skipped for verified creator preview)
+      if (shareLink.revoked) {
+        return NextResponse.json({ success: false, error: 'This access token has been revoked by the owner' }, { status: 410 });
+      }
+
+      // 4. Dynamic Clock Alignment Check (skipped for verified creator preview)
+      const now = new Date();
+      const expiresAt = new Date(shareLink.expires_at);
+      if (now > expiresAt) {
+        return NextResponse.json({ success: false, error: 'Security token expired' }, { status: 410 });
+      }
     }
 
     // 4. Session Identification
@@ -37,33 +62,29 @@ export async function POST(req: NextRequest) {
       setSessionCookie = true;
     }
 
-    // 5. Strict Single-Use (Burn-on-Open) Enforcement
-    if (shareLink.single_use) {
-      // If already opened once, reject immediately (even on page refresh or same browser)
-      if (shareLink.view_count >= 1 || shareLink.revoked) {
-        return NextResponse.json({
-          success: false,
-          error: 'Single-Use Access Violation: This link was generated for one-time viewing only and has already been opened and consumed.'
-        }, { status: 410 });
+    // 5. Strict Single-Use (Burn-on-Open) Enforcement (skipped during verified creator preview)
+    if (!isCreatorPreview) {
+      if (shareLink.single_use) {
+        // If already opened once, reject immediately (even on page refresh or same browser)
+        if (shareLink.view_count >= 1 || shareLink.revoked) {
+          return NextResponse.json({
+            success: false,
+            error: 'Single-Use Access Violation: This link was generated for one-time viewing only and has already been opened and consumed.'
+          }, { status: 410 });
+        }
+
+        // Mark as burned/consumed in database immediately upon first access
+        await db.updateShareLink(shareLink.id, {
+          view_count: 1,
+          revoked: true,
+          locked_session_id: sessionId,
+        });
+      } else {
+        // Normal multi-view link
+        await db.updateShareLink(shareLink.id, {
+          view_count: shareLink.view_count + 1
+        });
       }
-
-      // Mark as burned/consumed in database immediately upon first access
-      await db.updateShareLink(shareLink.id, {
-        view_count: 1,
-        revoked: true,
-        locked_session_id: sessionId,
-      });
-    } else {
-      // Normal multi-view link
-      await db.updateShareLink(shareLink.id, {
-        view_count: shareLink.view_count + 1
-      });
-    }
-
-    // 5. Retrieve Gallery details and images
-    const gallery = await db.getGallery(shareLink.gallery_id);
-    if (!gallery || gallery.is_deleted) {
-      return NextResponse.json({ success: false, error: 'Gallery not found or deleted' }, { status: 404 });
     }
 
     const images = gallery.type === 'media' ? await db.getGalleryImages(gallery.id) : [];
@@ -102,6 +123,7 @@ export async function POST(req: NextRequest) {
       },
       expires_at: shareLink.expires_at,
       single_use: shareLink.single_use,
+      isPreview: isCreatorPreview,
       watermarkData,
     });
 

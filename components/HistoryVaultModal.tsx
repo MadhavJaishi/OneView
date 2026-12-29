@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { FolderLock, LogOut, X, QrCode, RotateCcw, Ban, Trash2 } from 'lucide-react';
+import { FolderLock, LogOut, LogIn, X, QrCode, RotateCcw, Ban, Trash2, Eye } from 'lucide-react';
 import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
 
 interface HistoryVaultModalProps {
@@ -9,6 +9,7 @@ interface HistoryVaultModalProps {
   onClose: () => void;
   user: AuthUser | null;
   onLogout: () => void;
+  onOpenAuth: () => void;
   loading: boolean;
   historyList: GalleryEntryItem[];
   onOpenQr: (url: string, title: string) => void;
@@ -21,7 +22,9 @@ interface HistoryVaultModalProps {
 export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
   isOpen,
   onClose,
+  user,
   onLogout,
+  onOpenAuth,
   loading,
   historyList,
   onOpenQr,
@@ -76,7 +79,7 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
             <FolderLock size={20} style={{ color: 'var(--accent-primary)' }} />
             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>History Vault</h3>
             <span className="vault-meta-tag">
-              PostgreSQL Stored
+              {user ? 'PostgreSQL Stored' : 'Local Guest Vault'}
             </span>
             {loading && (
               <span className="vault-syncing-badge">
@@ -87,21 +90,36 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-            <button
-              onClick={onLogout}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-              }}
-            >
-              <LogOut size={14} /> Log out
-            </button>
+            {user ? (
+              <button
+                onClick={onLogout}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                }}
+              >
+                <LogOut size={14} /> Log out
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="vault-trigger-btn"
+                style={{
+                  padding: '0.35rem 0.75rem',
+                  fontSize: '0.78rem',
+                  gap: '0.35rem',
+                }}
+              >
+                <LogIn size={13} /> Sign In / Sign Up
+              </button>
+            )}
             <button
               onClick={onClose}
               style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
@@ -199,6 +217,24 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
                           <QrCode size={14} />
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof window !== 'undefined') {
+                            window.open(
+                              `${window.location.origin}/v/${item.short_code}?preview=1`,
+                              '_blank',
+                              'noreferrer'
+                            );
+                          }
+                        }}
+                        className="vault-trigger-btn"
+                        style={{ padding: '0.4rem 0.7rem', cursor: 'pointer', gap: '0.35rem' }}
+                        title="Preview as recipient (unlimited opens for creator, even if consumed or revoked)"
+                      >
+                        <Eye size={13} /> Preview
+                      </button>
 
                       {!isInactive && (
                         <button
