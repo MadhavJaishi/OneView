@@ -5,6 +5,7 @@ import { X, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { AuthUser } from '@/lib/triple-state';
 import { classifyApiError } from '@/lib/api-error';
+import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
 import {
   GUEST_HISTORY_STORAGE_KEY,
   PASSWORD_MAX_LENGTH,
@@ -26,13 +27,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen) return null;
-
   const handleClose = () => {
     setEmail('');
     setPassword('');
     onClose();
   };
+
+  const modalRef = useModalFocusTrap(isOpen, handleClose);
+
+  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,6 +136,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       onClick={handleClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === 'login' ? 'Vault Authentication' : 'Create Vault Account'}
         onClick={e => e.stopPropagation()}
         style={{
           background: 'var(--bg-surface)',

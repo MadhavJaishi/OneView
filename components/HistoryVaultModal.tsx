@@ -3,6 +3,7 @@
 import React from 'react';
 import { FolderLock, LogOut, LogIn, X, QrCode, RotateCcw, Ban, Trash2, Eye } from 'lucide-react';
 import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
+import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
 
 interface HistoryVaultModalProps {
   isOpen: boolean;
@@ -33,6 +34,8 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
   onRevoke,
   onDelete,
 }) => {
+  const modalRef = useModalFocusTrap(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
@@ -50,6 +53,10 @@ export const HistoryVaultModal: React.FC<HistoryVaultModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="History Vault"
         className="studio-card"
         style={{
           width: '100%',

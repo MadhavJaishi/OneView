@@ -18,6 +18,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
+import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
 
 export interface GeneratedLinkModalData {
   galleryId: string;
@@ -51,6 +52,7 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
   const { toast } = useToast();
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const modalRef = useModalFocusTrap(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen || !linkData?.shortUrl) return;
@@ -112,6 +114,10 @@ export const GeneratedLinkModal: React.FC<GeneratedLinkModalProps> = ({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Vault Sealed Successfully"
         className="studio-card generated-link-modal-card"
         style={{
           width: '100%',

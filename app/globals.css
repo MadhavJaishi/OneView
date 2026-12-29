@@ -489,6 +489,12 @@ body::before {
   min-width: 0;
 }
 
+.studio-grid > .studio-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 @media (max-width: 860px) {
   .studio-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -503,9 +509,6 @@ body::before {
 /* Studio Section Card */
 .studio-card {
   min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);

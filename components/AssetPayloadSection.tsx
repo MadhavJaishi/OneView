@@ -2,10 +2,13 @@
 
 import React, { useRef } from 'react';
 import { FileCheck, Globe, Upload } from 'lucide-react';
+import { compressImageFile, formatBytes } from '@/lib/image-compress';
 
 export interface StagedFile {
   file: File;
   previewUrl: string;
+  originalSize?: number;
+  compressedSize?: number;
 }
 
 interface AssetPayloadSectionProps {
@@ -90,13 +93,22 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
               style={{ display: 'none' }}
               multiple
               accept="image/*"
-              onChange={e => {
+              onChange={async e => {
                 if (e.target.files) {
-                  const files = Array.from(e.target.files).map(file => ({
-                    file,
-                    previewUrl: URL.createObjectURL(file),
-                  }));
-                  setStagedFiles(prev => [...prev, ...files]);
+                  const selected = Array.from(e.target.files);
+                  const compressed = await Promise.all(
+                    selected.map(async rawFile => {
+                      const res = await compressImageFile(rawFile);
+                      return {
+                        file: res.file,
+                        previewUrl: URL.createObjectURL(res.file),
+                        originalSize: res.originalSize,
+                        compressedSize: res.compressedSize,
+                      };
+                    })
+                  );
+                  setStagedFiles(prev => [...prev, ...compressed]);
+                  e.target.value = '';
                 }
               }}
             />
@@ -116,7 +128,10 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
             <div style={{ marginTop: '1.25rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                  Staged items ({stagedFiles.length})
+                  Staged items ({stagedFiles.length}) •{' '}
+                  {formatBytes(
+                    stagedFiles.reduce((acc, sf) => acc + (sf.compressedSize ?? sf.file.size), 0)
+                  )}
                 </span>
                 <button
                   type="button"
@@ -127,11 +142,34 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
                 </button>
               </div>
               <div className="preview-carousel">
-                {stagedFiles.map((sf, index) => (
-                  <div key={index} className="preview-thumbnail-card">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sf.previewUrl} alt={sf.file.name} />
-                    <button
+                {stagedFiles.map((sf, index) => {
+                  const orig = sf.originalSize ?? sf.file.size;
+                  const comp = sf.compressedSize ?? sf.file.size;
+                  const wasCompressed = comp < orig;
+
+                  return (
+                    <div key={index} className="preview-thumbnail-card">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={sf.previewUrl} alt={sf.file.name} />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '6px',
+                          left: '6px',
+                          background: 'rgba(0,0,0,0.72)',
+                          color: wasCompressed ? '#34d399' : '#e2e8f0',
+                          borderRadius: '4px',
+                          padding: '2px 5px',
+                          fontSize: '0.65rem',
+                          fontFamily: 'var(--font-mono)',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {wasCompressed
+                          ? `${formatBytes(orig)} → ${formatBytes(comp)}`
+                          : formatBytes(comp)}
+                      </span>
+                      <button
                       type="button"
                       onClick={e => {
                         e.stopPropagation();
@@ -157,7 +195,8 @@ export const AssetPayloadSection: React.FC<AssetPayloadSectionProps> = ({
                       ✕
                     </button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

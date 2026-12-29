@@ -78,16 +78,25 @@ function SeedViewerContent() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'var(--bg-primary)',
+          padding: '1.5rem',
+          textAlign: 'center',
+          background: 'var(--bg-app)',
         }}
       >
         <div className="kinetic-glow" style={{ borderRadius: '50%', padding: '1rem', marginBottom: '1.5rem' }}>
-          <ShieldCheck size={48} style={{ color: 'var(--accent-cyan)' }} />
+          <ShieldCheck size={48} style={{ color: 'var(--accent-primary)' }} />
         </div>
-        <h2 style={{ fontSize: '1.25rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.5rem' }}>
+        <h2
+          style={{
+            fontSize: 'clamp(1.05rem, 3.5vw, 1.25rem)',
+            fontWeight: 600,
+            color: 'var(--text-bright)',
+            marginBottom: '0.5rem',
+          }}
+        >
           Verifying Cryptographic Seed...
         </h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', maxWidth: '420px', lineHeight: 1.5 }}>
           Authenticating 32-character seed hash and device binding.
         </p>
       </div>

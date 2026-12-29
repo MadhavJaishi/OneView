@@ -1,10 +1,16 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
+import { AuthUser } from '@/lib/triple-state';
 import { classifyApiError } from '@/lib/api-error';
+import { compressImageFile } from '@/lib/image-compress';
 import { GUEST_HISTORY_STORAGE_KEY } from '@/lib/validation';
 import type { CompleteGallery } from '@/lib/db';
+import {
+  useHistoryVault,
+  mapGalleriesToHistoryItems,
+  loadGuestHistoryFromStorage,
+} from '@/hooks/useHistoryVault';
 import { useToast } from '@/components/ToastProvider';
 import { AuthModal } from '@/components/AuthModal';
 import { QrModal } from '@/components/QrModal';
@@ -46,8 +52,16 @@ export default function Dashboard() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [historyList, setHistoryList] = useState<GalleryEntryItem[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const {
+    historyList,
+    setHistoryList,
+    loadingHistory,
+    fetchHistory,
+    handleRevoke,
+    handleDelete,
+    handleRestore,
+  } = useHistoryVault({ user, createdLinks, setCreatedLinks });
 
   // Utility modals
   const [qrModalData, setQrModalData] = useState<{ isOpen: boolean; url: string; title: string }>({
@@ -87,25 +101,11 @@ export default function Dashboard() {
       .then(res => res.json())
       .then(data => {
         if (data.success && data.galleries) {
-          setHistoryList(
-            data.galleries.map((g: CompleteGallery) => ({
-              id: g.id,
-              title: g.title,
-              type: g.type,
-              short_code: g.share_link?.short_code || '',
-              secure_seed: g.share_link?.secure_seed || '',
-              expires_at: g.share_link?.expires_at || '',
-              single_use: g.share_link?.single_use || false,
-              images_count: g.images?.length || 0,
-              created_at: g.created_at,
-              revoked: Boolean(g.share_link?.revoked),
-              view_count: g.share_link?.view_count || 0,
-            }))
-          );
+          setHistoryList(mapGalleriesToHistoryItems(data.galleries as CompleteGallery[]));
         }
       })
       .catch(() => {});
-  }, []);
+  }, [setHistoryList]);
 
   // Inter-domain paste listener
   useEffect(() => {
@@ -119,9 +119,12 @@ export default function Dashboard() {
         if (items[i].type.indexOf('image') !== -1) {
           const blob = items[i].getAsFile();
           if (blob) {
+            const compressed = await compressImageFile(blob);
             newFiles.push({
-              file: blob,
-              previewUrl: URL.createObjectURL(blob),
+              file: compressed.file,
+              previewUrl: URL.createObjectURL(compressed.file),
+              originalSize: compressed.originalSize,
+              compressedSize: compressed.compressedSize,
             });
           }
         }
@@ -136,85 +139,6 @@ export default function Dashboard() {
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
   }, [activeTab, isSubmitting, toast]);
-
-  const loadGuestHistoryFromStorage = (): GalleryEntryItem[] => {
-    try {
-      const raw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as GeneratedLinkModalData[];
-      return parsed.map(item => ({
-        id: item.galleryId,
-        title: item.title || 'Protected Asset Collection',
-        type: item.type || 'media',
-        short_code: item.shortCode,
-        secure_seed: '',
-        expires_at: item.expiresAt,
-        single_use: Boolean(item.singleUse),
-        images_count: item.assetCount || 0,
-        created_at: item.expiresAt,
-        revoked: Boolean(item.isRevoked),
-        view_count: 0,
-      }));
-    } catch {
-      return [];
-    }
-  };
-
-  // Load History Vault from database (or local guest storage when unauthenticated)
-  const fetchHistory = async () => {
-    setLoadingHistory(true);
-    const start = Date.now();
-    try {
-      const res = await fetch('/api/gallery');
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        const classified = classifyApiError(res, data.error, 'Failed to load history vault from database');
-        toast.error(classified.message, classified.title);
-        return;
-      }
-
-      if (data.success && data.galleries) {
-        const mapped: GalleryEntryItem[] = data.galleries.map((g: CompleteGallery) => ({
-          id: g.id,
-          title: g.title,
-          type: g.type,
-          short_code: g.share_link?.short_code || '',
-          secure_seed: g.share_link?.secure_seed || '',
-          expires_at: g.share_link?.expires_at || '',
-          single_use: g.share_link?.single_use || false,
-          images_count: g.images?.length || 0,
-          created_at: g.created_at,
-          revoked: Boolean(g.share_link?.revoked),
-          view_count: g.share_link?.view_count || 0,
-        }));
-        if (mapped.length === 0 && !user) {
-          setHistoryList(loadGuestHistoryFromStorage());
-        } else {
-          setHistoryList(mapped);
-        }
-      }
-    } catch (err: unknown) {
-      if (!user) {
-        setHistoryList(loadGuestHistoryFromStorage());
-      } else {
-        const classified = classifyApiError(
-          null,
-          err instanceof Error ? err.message : undefined,
-          'Failed to load history vault from database'
-        );
-        toast.error(classified.message, classified.title);
-      }
-    } finally {
-      // Ensure the blinking syncing state remains smoothly visible for at least 500ms
-      const elapsed = Date.now() - start;
-      if (elapsed < 500) {
-        setTimeout(() => setLoadingHistory(false), 500 - elapsed);
-      } else {
-        setLoadingHistory(false);
-      }
-    }
-  };
 
   const handleOpenHistory = () => {
     if (isSubmitting) return;
@@ -255,10 +179,17 @@ export default function Dashboard() {
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const droppedFiles = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
-      const staged = droppedFiles.map(file => ({
-        file,
-        previewUrl: URL.createObjectURL(file),
-      }));
+      const staged = await Promise.all(
+        droppedFiles.map(async rawFile => {
+          const compressed = await compressImageFile(rawFile);
+          return {
+            file: compressed.file,
+            previewUrl: URL.createObjectURL(compressed.file),
+            originalSize: compressed.originalSize,
+            compressedSize: compressed.compressedSize,
+          };
+        })
+      );
       setStagedFiles(prev => [...prev, ...staged]);
       return;
     }
@@ -280,7 +211,16 @@ export default function Dashboard() {
           const res = await fetch(candidateUrl);
           const blob = await res.blob();
           const file = new File([blob], `snatched-${Date.now()}.png`, { type: blob.type || 'image/png' });
-          setStagedFiles(prev => [...prev, { file, previewUrl: URL.createObjectURL(file) }]);
+          const compressed = await compressImageFile(file);
+          setStagedFiles(prev => [
+            ...prev,
+            {
+              file: compressed.file,
+              previewUrl: URL.createObjectURL(compressed.file),
+              originalSize: compressed.originalSize,
+              compressedSize: compressed.compressedSize,
+            },
+          ]);
         } catch {
           console.warn('Inter-domain snatch fetch blocked by CORS');
         }
@@ -398,151 +338,6 @@ export default function Dashboard() {
     }
   };
 
-  // Revoke link
-  const handleRevoke = (galleryId: string) => {
-    confirmModal({
-      title: 'Revoke Secure Link',
-      message: 'Are you sure you want to revoke this link? Anyone with the URL will immediately receive an Access Revoked error, but its record will remain archived in your History Vault.',
-      confirmText: 'Revoke Now',
-      cancelText: 'Cancel',
-      onConfirm: async () => {
-        try {
-          const res = await fetch('/api/gallery', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ galleryId, action: 'revoke' }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            const classified = classifyApiError(res, data.error, 'Failed to revoke link');
-            toast.error(classified.message, classified.title);
-          } else {
-            if (createdLinks && createdLinks.galleryId === galleryId) {
-              setCreatedLinks(prev => (prev ? { ...prev, isRevoked: true } : null));
-            }
-            fetchHistory();
-            toast.info('Access token revoked. Link is now disabled.', 'Link Revoked');
-          }
-        } catch (err: unknown) {
-          const classified = classifyApiError(
-            null,
-            err instanceof Error ? err.message : undefined,
-            'Network error during revocation'
-          );
-          toast.error(classified.message, classified.title);
-        }
-      },
-    });
-  };
-
-  // Permanent Delete (with optimistic UI removal & rollback on API failure)
-  const handleDelete = (galleryId: string) => {
-    confirmModal({
-      title: 'Delete Link Item',
-      message: 'This will permanently delete this item, its files, and its access token from the database. This action is irreversible.',
-      confirmText: 'Delete Item',
-      cancelText: 'Keep Item',
-      onConfirm: async () => {
-        const previousHistory = historyList;
-        const previousCreated = createdLinks;
-
-        // Optimistically remove from UI immediately
-        setHistoryList(prev => prev.filter(item => item.id !== galleryId));
-        if (createdLinks && createdLinks.galleryId === galleryId) {
-          setCreatedLinks(null);
-        }
-
-        try {
-          const res = await fetch('/api/gallery', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ galleryId, action: 'delete' }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            // Rollback optimistic removal on failure
-            setHistoryList(previousHistory);
-            setCreatedLinks(previousCreated);
-            const classified = classifyApiError(res, data.error, 'Failed to delete in database');
-            toast.error(classified.message, classified.title);
-          } else {
-            // Also remove from guest localStorage if present
-            if (!user) {
-              try {
-                const raw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
-                if (raw) {
-                  const parsed = JSON.parse(raw) as GeneratedLinkModalData[];
-                  localStorage.setItem(
-                    GUEST_HISTORY_STORAGE_KEY,
-                    JSON.stringify(parsed.filter(item => item.galleryId !== galleryId))
-                  );
-                }
-              } catch {
-                // Ignore storage errors
-              }
-            }
-            fetchHistory();
-            toast.info('Item and its access link permanently deleted.', 'Deleted');
-          }
-        } catch (err: unknown) {
-          setHistoryList(previousHistory);
-          setCreatedLinks(previousCreated);
-          const classified = classifyApiError(
-            null,
-            err instanceof Error ? err.message : undefined,
-            'Network error during deletion'
-          );
-          toast.error(classified.message, classified.title);
-        }
-      },
-    });
-  };
-
-  // Restore/Reactivate Link
-  const handleRestore = (galleryId: string) => {
-    confirmModal({
-      title: 'Reactivate Secure Link',
-      message: 'Restore this vault and reactivate its access link? This will renew the expiration clock for an additional 24 hours and reset single-use counters.',
-      confirmText: 'Reactivate Link',
-      cancelText: 'Cancel',
-      onConfirm: async () => {
-        try {
-          const res = await fetch('/api/gallery', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ galleryId, extensionHours: 24 }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            const classified = classifyApiError(res, data.error, 'Failed to restore link');
-            toast.error(classified.message, classified.title);
-          } else {
-            if (createdLinks && createdLinks.galleryId === galleryId) {
-              setCreatedLinks(prev =>
-                prev
-                  ? {
-                      ...prev,
-                      isRevoked: false,
-                      expiresAt: data.shareLink.expires_at,
-                    }
-                  : null
-              );
-            }
-            fetchHistory();
-            toast.success('Link successfully reactivated for 24 hours.', 'Vault Restored');
-          }
-        } catch (err: unknown) {
-          const classified = classifyApiError(
-            null,
-            err instanceof Error ? err.message : undefined,
-            'Network error during restoration'
-          );
-          toast.error(classified.message, classified.title);
-        }
-      },
-    });
-  };
-
   if (!isReady) {
     return <GearsLoader />;
   }
@@ -632,19 +427,7 @@ export default function Dashboard() {
             const res = await fetch('/api/gallery');
             const data = await res.json();
             if (res.ok && data.success && Array.isArray(data.galleries)) {
-              const mapped: GalleryEntryItem[] = data.galleries.map((g: CompleteGallery) => ({
-                id: g.id,
-                title: g.title,
-                type: g.type,
-                short_code: g.share_link?.short_code || '',
-                secure_seed: g.share_link?.secure_seed || '',
-                expires_at: g.share_link?.expires_at || '',
-                single_use: g.share_link?.single_use || false,
-                images_count: g.images?.length || 0,
-                created_at: g.created_at,
-                revoked: Boolean(g.share_link?.revoked),
-                view_count: g.share_link?.view_count || 0,
-              }));
+              const mapped = mapGalleriesToHistoryItems(data.galleries as CompleteGallery[]);
               setHistoryList(mapped);
               userGalleryIds = new Set(mapped.map(item => item.id));
             }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { ZoomIn, ChevronLeft, ChevronRight, X, Maximize2 } from 'lucide-react';
 import { SecureCanvasImage } from '@/components/SecureCanvasImage';
 
@@ -26,18 +26,41 @@ export const HorizontalKineticViewport: React.FC<HorizontalKineticViewportProps>
   const [selectedImage, setSelectedImage] = useState<KineticImage | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  const navigate = (direction: 'prev' | 'next') => {
-    const nextIndex =
-      direction === 'prev'
-        ? Math.max(0, activeImageIndex - 1)
-        : Math.min(images.length - 1, activeImageIndex + 1);
+  const navigate = useCallback(
+    (direction: 'prev' | 'next') => {
+      const nextIndex =
+        direction === 'prev'
+          ? Math.max(0, activeImageIndex - 1)
+          : Math.min(images.length - 1, activeImageIndex + 1);
 
-    if (nextIndex === activeImageIndex) return;
-    setActiveImageIndex(nextIndex);
+      if (nextIndex === activeImageIndex) return;
+      setActiveImageIndex(nextIndex);
 
-    const targetEl = dockRef.current?.children[nextIndex] as HTMLElement | undefined;
-    targetEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  };
+      const targetEl = dockRef.current?.children[nextIndex] as HTMLElement | undefined;
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    },
+    [activeImageIndex, images.length]
+  );
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedImage) {
+        setSelectedImage(null);
+        return;
+      }
+      if (images.length <= 1) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        navigate('prev');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        navigate('next');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [images.length, navigate, selectedImage]);
 
   if (!images || images.length === 0) {
     return (

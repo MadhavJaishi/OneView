@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { QrCode, X, Download, Copy, Check } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
+import { useModalFocusTrap } from '@/hooks/useModalFocusTrap';
 
 interface QrModalProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ export const QrModal: React.FC<QrModalProps> = ({ isOpen, onClose, url, title })
   const { toast } = useToast();
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const modalRef = useModalFocusTrap(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen || !url) return;
@@ -69,6 +71,10 @@ export const QrModal: React.FC<QrModalProps> = ({ isOpen, onClose, url, title })
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || 'Vault QR Code'}
         onClick={e => e.stopPropagation()}
         style={{
           background: '#0f1624',
