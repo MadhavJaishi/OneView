@@ -30,3 +30,13 @@ export function generateCreatorCookie(): string {
 export function hashCookie(cookieVal: string): string {
   return crypto.createHash('sha256').update(cookieVal).digest('hex');
 }
+
+export function getAuthenticatedUserId(authCookie?: string): string | null {
+  if (!authCookie) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(authCookie, 'base64').toString('utf8')) as { id?: string };
+    return parsed?.id || null;
+  } catch {
+    return null;
+  }
+}

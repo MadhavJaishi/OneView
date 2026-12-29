@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { storage } from '@/lib/storage';
-import { generateSecureSeed, generateShortCode, generateCreatorCookie, hashCookie } from '@/lib/crypto';
+import { generateSecureSeed, generateShortCode, generateCreatorCookie, hashCookie, getAuthenticatedUserId } from '@/lib/crypto';
 import { bakeServerWatermark } from '@/lib/watermark';
 
 export async function POST(req: NextRequest) {
@@ -32,13 +32,14 @@ export async function POST(req: NextRequest) {
     }
 
     // Cookie management for Ownership Tracking
+    const userId = getAuthenticatedUserId(authCookie);
     let creatorCookie = req.cookies.get('oneview_creator')?.value;
     let setCookieHeader = false;
     if (!creatorCookie) {
       creatorCookie = generateCreatorCookie();
       setCookieHeader = true;
     }
-    const cookieHash = hashCookie(creatorCookie);
+    const cookieHash = hashCookie(userId ? `user:${userId}` : creatorCookie);
 
     // Expiration timestamp
     const boundedHours = Math.max(1, Math.min(168, isNaN(hours) ? 24 : hours));

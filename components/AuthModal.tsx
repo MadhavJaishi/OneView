@@ -1,9 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ShieldCheck, X, ArrowRight, Lock, UserCheck, KeyRound } from 'lucide-react';
+import { X, KeyRound } from 'lucide-react';
 import { useToast } from '@/components/ToastProvider';
 import { AuthUser } from '@/lib/triple-state';
+import { classifyApiError } from '@/lib/api-error';
+import {
+  GUEST_HISTORY_STORAGE_KEY,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  validateEmail,
+  validatePassword,
+} from '@/lib/validation';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -20,11 +28,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
   if (!isOpen) return null;
 
+  const handleClose = () => {
+    setEmail('');
+    setPassword('');
+    onClose();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      toast.warning('Please enter both email and password.');
+
+    const emailError = validateEmail(email);
+    if (emailError) {
+      toast.warning(emailError, 'Invalid Email');
       return;
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      toast.warning(passwordError, 'Invalid Password');
+      return;
+    }
+
+    let guestGalleryIds: string[] = [];
+    if (mode === 'signup') {
+      try {
+        const raw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Array<{ galleryId?: string }>;
+          guestGalleryIds = parsed
+            .map(item => item.galleryId)
+            .filter((id): id is string => Boolean(id));
+        }
+      } catch {
+        guestGalleryIds = [];
+      }
     }
 
     setLoading(true);
@@ -32,22 +69,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: mode, email, password }),
+        body: JSON.stringify({
+          action: mode,
+          email: email.trim(),
+          password,
+          ...(mode === 'signup' ? { guestGalleryIds } : {}),
+        }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Authentication failed');
+        const classified = classifyApiError(res, data.error, 'Authentication failed');
+        toast.error(classified.message, classified.title);
+        return;
       }
 
-      toast.success(
-        mode === 'login' ? 'Welcome back! Vault unlocked.' : 'Account created successfully.',
-        'Authenticated'
-      );
+      // On signup: guest vaults are migrated to DB, so clear local guest cache.
+      // On login: always erase local guest cache to avoid mixing guest & user history.
+      try {
+        localStorage.removeItem(GUEST_HISTORY_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+
+      const successMsg =
+        mode === 'login'
+          ? 'Welcome back! Vault unlocked.'
+          : data.migratedCount > 0
+            ? `Account created and ${data.migratedCount} local link(s) synced to your vault.`
+            : 'Account created successfully.';
+
+      toast.success(successMsg, 'Authenticated');
+      setEmail('');
+      setPassword('');
       onSuccess(data.user);
       onClose();
     } catch (err: unknown) {
-      toast.error((err instanceof Error ? err.message : "Unknown error") || 'Authentication error', 'Access Denied');
+      const classified = classifyApiError(
+        null,
+        err instanceof Error ? err.message : undefined,
+        'Unable to reach authentication service'
+      );
+      toast.error(classified.message, classified.title);
     } finally {
       setLoading(false);
     }
@@ -66,7 +129,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         justifyContent: 'center',
         padding: '1.25rem',
       }}
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div
         onClick={e => e.stopPropagation()}
@@ -82,7 +145,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         }}
       >
         <button
-          onClick={onClose}
+          onClick={handleClose}
           style={{
             position: 'absolute',
             top: '1.25rem',
@@ -137,11 +200,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           </div>
 
           <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-            <label className="form-label">Password</label>
+            <label className="form-label">Password ({PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} characters)</label>
             <input
               type="password"
               className="text-input"
               placeholder="••••••••••••"
+              minLength={PASSWORD_MIN_LENGTH}
+              maxLength={PASSWORD_MAX_LENGTH}
               value={password}
               onChange={e => setPassword(e.target.value)}
               required

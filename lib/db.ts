@@ -243,8 +243,7 @@ export const db = {
         .select()
         .single();
       if (error) {
-        console.warn('Supabase insert gallery error, falling back to local memory store:', error.message);
-        return localStore.createGallery(data);
+        throw new Error(`Database error: ${error.message}`);
       }
       return row;
     }
@@ -267,8 +266,7 @@ export const db = {
         .select()
         .single();
       if (error) {
-        console.warn('Supabase insert image error, fallback to local store:', error.message);
-        return localStore.addImage(gallery_id, img);
+        throw new Error(`Database error: ${error.message}`);
       }
       return row;
     }
@@ -291,8 +289,7 @@ export const db = {
         .select()
         .single();
       if (error) {
-        console.warn('Supabase insert share link error, fallback to local store:', error.message);
-        return localStore.createShareLink(link);
+        throw new Error(`Database error: ${error.message}`);
       }
       return row;
     }
@@ -376,7 +373,7 @@ export const db = {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.warn('Supabase join query error, falling back:', error.message);
+        throw new Error(`Database error: ${error.message}`);
       } else if (galleries) {
         return galleries.map((g: Gallery & { gallery_images?: GalleryImage[]; share_links?: ShareLink[] | ShareLink | null }) => ({
           ...g,
@@ -386,6 +383,39 @@ export const db = {
       }
     }
     return localStore.getGalleriesByCreator(cookieHash);
+  },
+
+  async claimGuestGalleries(guestCookieHash: string, userCookieHash: string, galleryIds: string[]): Promise<number> {
+    if (!guestCookieHash || !userCookieHash) return 0;
+
+    const supabase = await getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('galleries')
+        .update({ creator_cookie_hash: userCookieHash })
+        .eq('creator_cookie_hash', guestCookieHash)
+        .eq('is_deleted', false);
+
+      if (galleryIds.length > 0) {
+        query = query.in('id', galleryIds);
+      }
+
+      const { data, error } = await query.select('id');
+      if (error) {
+        throw new Error(`Database error: ${error.message}`);
+      }
+      return data?.length || 0;
+    }
+
+    let count = 0;
+    for (const g of localStore.galleries.values()) {
+      const matchesId = galleryIds.length === 0 || galleryIds.includes(g.id);
+      if (g.creator_cookie_hash === guestCookieHash && !g.is_deleted && matchesId) {
+        g.creator_cookie_hash = userCookieHash;
+        count++;
+      }
+    }
+    return count;
   },
 
   async deleteGallery(id: string, cookieHash: string): Promise<boolean> {

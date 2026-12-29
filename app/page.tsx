@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { GalleryEntryItem, AuthUser } from '@/lib/triple-state';
+import { classifyApiError } from '@/lib/api-error';
+import { GUEST_HISTORY_STORAGE_KEY } from '@/lib/validation';
 import type { CompleteGallery } from '@/lib/db';
 import { useToast } from '@/components/ToastProvider';
 import { AuthModal } from '@/components/AuthModal';
@@ -148,6 +150,12 @@ export default function Dashboard() {
         return;
       }
 
+      if (!res.ok || !data.success) {
+        const classified = classifyApiError(res, data.error, 'Failed to load history vault from database');
+        toast.error(classified.message, classified.title);
+        return;
+      }
+
       if (data.success && data.galleries) {
         const mapped: GalleryEntryItem[] = data.galleries.map((g: CompleteGallery) => ({
           id: g.id,
@@ -164,8 +172,13 @@ export default function Dashboard() {
         }));
         setHistoryList(mapped);
       }
-    } catch {
-      toast.error('Failed to load history vault from database', 'Error');
+    } catch (err: unknown) {
+      const classified = classifyApiError(
+        null,
+        err instanceof Error ? err.message : undefined,
+        'Failed to load history vault from database'
+      );
+      toast.error(classified.message, classified.title);
     } finally {
       // Ensure the blinking syncing state remains smoothly visible for at least 500ms
       const elapsed = Date.now() - start;
@@ -187,12 +200,19 @@ export default function Dashboard() {
   };
 
   const handleLogout = async () => {
-    await fetch('/api/auth', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'logout', email: 'none', password: 'none' }),
-    });
+    try {
+      await fetch('/api/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {
+      // Clear local session state even if network request fails
+    }
     setUser(null);
+    setHistoryList([]);
+    setCreatedLinks(null);
+    setShowGeneratedModal(false);
     setShowHistoryModal(false);
     toast.info('Signed out of Vault account.');
   };
@@ -283,7 +303,9 @@ export default function Dashboard() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Creation failed');
+        const classified = classifyApiError(res, data.error, 'Failed to seal vault');
+        toast.error(classified.message, classified.title);
+        return;
       }
 
       const linkData: GeneratedLinkModalData = {
@@ -306,11 +328,30 @@ export default function Dashboard() {
       setShowGeneratedModal(true);
       toast.success('Secure link generated and stored in database.', 'Vault Ready');
 
+      // Persist guest link metadata locally so it can be migrated if the guest signs up later
+      if (!user) {
+        try {
+          const existingRaw = localStorage.getItem(GUEST_HISTORY_STORAGE_KEY);
+          const existing = existingRaw ? (JSON.parse(existingRaw) as GeneratedLinkModalData[]) : [];
+          localStorage.setItem(
+            GUEST_HISTORY_STORAGE_KEY,
+            JSON.stringify([linkData, ...existing])
+          );
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
       fetchHistory();
       setStagedFiles([]);
       setProxyUrl('');
     } catch (err: unknown) {
-      toast.error((err instanceof Error ? err.message : "Unknown error") || 'Failed to seal vault', 'Error');
+      const classified = classifyApiError(
+        null,
+        err instanceof Error ? err.message : undefined,
+        'Failed to seal vault'
+      );
+      toast.error(classified.message, classified.title);
     } finally {
       setIsSubmitting(false);
     }
@@ -332,7 +373,8 @@ export default function Dashboard() {
           });
           const data = await res.json();
           if (!res.ok) {
-            toast.error(data.error || 'Failed to revoke link', 'Error');
+            const classified = classifyApiError(res, data.error, 'Failed to revoke link');
+            toast.error(classified.message, classified.title);
           } else {
             if (createdLinks && createdLinks.galleryId === galleryId) {
               setCreatedLinks(prev => (prev ? { ...prev, isRevoked: true } : null));
@@ -341,7 +383,12 @@ export default function Dashboard() {
             toast.info('Access token revoked. Link is now disabled.', 'Link Revoked');
           }
         } catch (err: unknown) {
-          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during revocation', 'Error');
+          const classified = classifyApiError(
+            null,
+            err instanceof Error ? err.message : undefined,
+            'Network error during revocation'
+          );
+          toast.error(classified.message, classified.title);
         }
       },
     });
@@ -363,7 +410,8 @@ export default function Dashboard() {
           });
           const data = await res.json();
           if (!res.ok) {
-            toast.error(data.error || 'Failed to delete in database', 'Server Error');
+            const classified = classifyApiError(res, data.error, 'Failed to delete in database');
+            toast.error(classified.message, classified.title);
           } else {
             if (createdLinks && createdLinks.galleryId === galleryId) {
               setCreatedLinks(null);
@@ -372,7 +420,12 @@ export default function Dashboard() {
             toast.info('Vault and all history permanently erased.', 'Deleted');
           }
         } catch (err: unknown) {
-          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during deletion', 'Revocation Failed');
+          const classified = classifyApiError(
+            null,
+            err instanceof Error ? err.message : undefined,
+            'Network error during deletion'
+          );
+          toast.error(classified.message, classified.title);
         }
       },
     });
@@ -394,7 +447,8 @@ export default function Dashboard() {
           });
           const data = await res.json();
           if (!res.ok) {
-            toast.error(data.error || 'Failed to restore link', 'Error');
+            const classified = classifyApiError(res, data.error, 'Failed to restore link');
+            toast.error(classified.message, classified.title);
           } else {
             if (createdLinks && createdLinks.galleryId === galleryId) {
               setCreatedLinks(prev =>
@@ -411,7 +465,12 @@ export default function Dashboard() {
             toast.success('Link successfully reactivated for 24 hours.', 'Vault Restored');
           }
         } catch (err: unknown) {
-          toast.error((err instanceof Error ? err.message : "Unknown error") || 'Network error during restoration', 'Error');
+          const classified = classifyApiError(
+            null,
+            err instanceof Error ? err.message : undefined,
+            'Network error during restoration'
+          );
+          toast.error(classified.message, classified.title);
         }
       },
     });

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { hashCookie } from '@/lib/crypto';
+import { hashCookie, getAuthenticatedUserId } from '@/lib/crypto';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,12 +22,13 @@ export async function GET(req: NextRequest) {
       }, { status: 401 });
     }
 
+    const userId = getAuthenticatedUserId(authCookie);
     const creatorCookie = req.cookies.get('oneview_creator')?.value;
-    if (!creatorCookie) {
+    if (!userId && !creatorCookie) {
       return NextResponse.json({ success: true, galleries: [], isAuthenticated });
     }
 
-    const cookieHash = hashCookie(creatorCookie);
+    const cookieHash = hashCookie(userId ? `user:${userId}` : creatorCookie!);
     const galleryId = url.searchParams.get('id');
 
     if (galleryId) {
@@ -51,12 +52,13 @@ export async function GET(req: NextRequest) {
 // PATCH: Restores or reinstates an expired / revoked link with renewed lifespan
 export async function PATCH(req: NextRequest) {
   try {
+    const userId = getAuthenticatedUserId(req.cookies.get('oneview_auth')?.value);
     const creatorCookie = req.cookies.get('oneview_creator')?.value;
-    if (!creatorCookie) {
+    if (!userId && !creatorCookie) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
 
-    const cookieHash = hashCookie(creatorCookie);
+    const cookieHash = hashCookie(userId ? `user:${userId}` : creatorCookie!);
     const body = await req.json();
     const { galleryId, extensionHours } = body;
 
