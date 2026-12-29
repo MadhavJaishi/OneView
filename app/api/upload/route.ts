@@ -4,6 +4,75 @@ import { storage } from '@/lib/storage';
 import { generateSecureSeed, generateShortCode, generateCreatorCookie, hashCookie, getAuthenticatedUserId } from '@/lib/crypto';
 import { bakeServerWatermark } from '@/lib/watermark';
 
+async function checkIframeEmbeddable(
+  rawUrl: string,
+  requestOrigin: string
+): Promise<{ allowed: boolean; reason?: string }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return { allowed: false, reason: 'Only HTTP and HTTPS URLs are supported for Masked Web Tunnel.' };
+    }
+  } catch {
+    return { allowed: false, reason: 'Please enter a valid website URL.' };
+  }
+
+  try {
+    const fetchHeaders = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    };
+
+    let res = await fetch(parsed.toString(), {
+      method: 'HEAD',
+      headers: fetchHeaders,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (res.status === 405 || res.status === 403 || res.status === 501) {
+      res = await fetch(parsed.toString(), {
+        method: 'GET',
+        headers: fetchHeaders,
+        redirect: 'follow',
+        signal: AbortSignal.timeout(5000),
+      });
+    }
+
+    const xFrameOptions = (res.headers.get('x-frame-options') || '').trim().toUpperCase();
+    if (xFrameOptions === 'DENY' || xFrameOptions === 'SAMEORIGIN') {
+      return {
+        allowed: false,
+        reason: `Cannot create link: ${parsed.hostname} blocks iframe embedding (X-Frame-Options: ${xFrameOptions}).`,
+      };
+    }
+
+    const csp = res.headers.get('content-security-policy') || '';
+    const frameAncestorsMatch = csp.match(/frame-ancestors\s+([^;]+)/i);
+    if (frameAncestorsMatch && frameAncestorsMatch[1]) {
+      const directive = frameAncestorsMatch[1].trim().toLowerCase();
+      const tokens = directive.split(/\s+/);
+      const allowsAll = tokens.includes('*') || tokens.includes('https:') || tokens.includes('http:');
+      const allowsOrigin = requestOrigin ? tokens.includes(requestOrigin.toLowerCase()) : false;
+
+      if (!allowsAll && !allowsOrigin) {
+        return {
+          allowed: false,
+          reason: `Cannot create link: ${parsed.hostname} restricts iframe embedding via Content-Security-Policy (frame-ancestors).`,
+        };
+      }
+    }
+
+    return { allowed: true };
+  } catch {
+    return {
+      allowed: false,
+      reason: `Cannot connect to ${parsed.hostname}. Please verify the website is reachable and permits embedding.`,
+    };
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
@@ -18,6 +87,23 @@ export async function POST(req: NextRequest) {
     const watermarkEnabled = formData.get('watermarkEnabled') !== 'false';
     const rawHours = parseInt((formData.get('hours') as string) || '24', 10);
     const singleUse = formData.get('singleUse') === 'true';
+
+    // Validate iframe embeddability before creating any database record for proxy mode
+    if (type === 'proxy') {
+      if (!proxyTargetUrl) {
+        return NextResponse.json(
+          { success: false, error: 'Target URL is required for Masked Web Tunnel.' },
+          { status: 400 }
+        );
+      }
+      const embedCheck = await checkIframeEmbeddable(proxyTargetUrl, req.nextUrl.origin);
+      if (!embedCheck.allowed) {
+        return NextResponse.json(
+          { success: false, error: embedCheck.reason },
+          { status: 422 }
+        );
+      }
+    }
 
     // Check if user is logged in via oneview_auth cookie
     const authCookie = req.cookies.get('oneview_auth')?.value;
